@@ -42,8 +42,8 @@ def test_queue_and_job_validation():
 
 def test_ipp_url_validation():
     assert validate_ipp_url("ipp://192.168.1.4:631/ipp/print")
-    for bad in ("file:///etc/passwd", "ipp://bad host/", "javascript:alert(1)", "ipp://h:99999/"):
-        with pytest.raises((ValidationError, ValueError)):
+    for bad in ("file:///etc/passwd", "ipp://bad host/", "javascript:alert(1)", "ipp://h:99999/", "ipp://h:x/"):
+        with pytest.raises(ValidationError):
             validate_ipp_url(bad)
 
 
