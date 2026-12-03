@@ -1,8 +1,7 @@
-"""Diagnostic orchestration: collect evidence → run selected checks → rank findings."""
+"""Diagnostic orchestration: collect evidence, run the selected checks, rank the findings."""
 
 from __future__ import annotations
 
-import time
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -88,7 +87,6 @@ class DiagnosticEngine:
             for i, spec in enumerate(specs):
                 cancel.raise_if_cancelled()
                 progress(f"check:{spec.check_id}", 0.4 + 0.6 * i / max(1, len(specs)))
-                started = time.monotonic()
                 try:
                     produced = spec.fn(ctx)
                 except Exception as exc:  # a broken check must not hide others' results
@@ -98,7 +96,6 @@ class DiagnosticEngine:
                 for f in produced:
                     f.check_id = spec.check_id
                 findings.extend(produced)
-                _ = time.monotonic() - started
                 session.check_log.append((spec.check_id, "ok", len(produced)))
             session.findings = rank(_dedupe(findings))
             progress("done", 1.0)

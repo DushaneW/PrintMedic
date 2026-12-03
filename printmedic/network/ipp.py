@@ -187,11 +187,15 @@ def _http_post(host: str, port: int, path: str, body: bytes, tls: bool, timeout:
         conn.close()
 
 
+def printer_uri(scheme: str, host: str, port: int, path: str) -> str:
+    """Build an ipp:// style URI, bracketing IPv6 literals."""
+    uri_host = f"[{host}]" if ":" in host else host
+    return f"{scheme}://{uri_host}:{port}{path}"
+
+
 def query_printer(host: str, port: int = 631, path: str = "/ipp/print", tls: bool = False,
                   timeout: float = 4.0) -> IppResponse:
-    scheme = "ipps" if tls else "ipp"
-    uri_host = f"[{host}]" if ":" in host else host
-    uri = f"{scheme}://{uri_host}:{port}{path}"
+    uri = printer_uri("ipps" if tls else "ipp", host, port, path)
     last: Exception | None = None
     for version in ((2, 0), (1, 1)):
         try:
@@ -273,7 +277,6 @@ def fetch_status(host: str, port: int = 631, tls: bool = False, paths: tuple[str
                 break
             continue
         if resp.ok and resp.attributes:
-            scheme = "ipps" if tls else "ipp"
-            return to_status(resp, f"{scheme}://{host}:{port}{path}")
+            return to_status(resp, printer_uri("ipps" if tls else "ipp", host, port, path))
         errors.append(f"{path}: IPP status 0x{resp.status_code:04x}")
     raise IppError("; ".join(errors) or "no IPP response")

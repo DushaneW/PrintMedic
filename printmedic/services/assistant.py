@@ -15,6 +15,7 @@ from typing import Any
 from printmedic.core.cancel import CancelToken
 from printmedic.core.models import DiscoveredEndpoint, ProbeResult, SystemSnapshot
 from printmedic.core.validation import ValidationError, normalize_host
+from printmedic.network.ipp import printer_uri
 from printmedic.network.probe import NetworkProbe, interpret, probe_host
 from printmedic.services.discovery import DiscoveryOptions, DiscoveryService
 
@@ -103,8 +104,8 @@ def run_assistant(*, connection: str, host: str | None, snapshot_fn: Callable[[]
     installed_hosts = {q.device_host: q.name for q in snap.queues if q.device_host}
     candidates = []
     for ep in eps:
-        url = next((f"ipp://{ep.host}:{s.port}{s.path or '/ipp/print'}" for s in ep.services if s.protocol == "ipp"),
-                   None)
+        url = next((printer_uri("ipp", ep.host, s.port, s.path or "/ipp/print")
+                    for s in ep.services if s.protocol == "ipp"), None)
         candidates.append(Candidate(ep.host, ep.model or ep.name, url, installed_hosts.get(ep.host)))
 
     if not host:

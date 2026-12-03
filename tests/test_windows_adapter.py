@@ -11,6 +11,7 @@ from printmedic.platform.windows import powershell
 from printmedic.platform.windows.adapter import (
     classify_connection,
     decode_driver_version,
+    derive_host,
     interpret_mutation,
     map_state,
     parse_inventory,
@@ -60,6 +61,12 @@ def test_classify_connection():
     assert classify_connection("\\\\srv\\q", "x", "x", {}) == ConnectionType.SHARED
     assert classify_connection("q", "nul:", "x", {}) == ConnectionType.VIRTUAL
     assert classify_connection("q", "LPT1:", "x", {}) == ConnectionType.LOCAL
+
+
+def test_derive_host_ignores_malformed_ports():
+    assert derive_host(ConnectionType.IPP, "http://10.0.0.7:99999/ipp", "", {}) == ("10.0.0.7", None)
+    assert derive_host(ConnectionType.WSD, "WSD-1", "http://10.0.0.8:x/", {}) == ("10.0.0.8", None)
+    assert derive_host(ConnectionType.IPP, "http://[fe80::5]:631/ipp", "", {}) == ("fe80::5", 631)
 
 
 def test_interpret_mutation_codes():

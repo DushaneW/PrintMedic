@@ -1,9 +1,9 @@
 import copy
 
 from printmedic.core.cancel import CancelToken
-from printmedic.core.models import Certainty, Consumable, QueueState, ServiceStatus
+from printmedic.core.models import Certainty, Consumable, NetInterface, QueueState, ServiceStatus
 from printmedic.diagnostics.catalog import CATALOG, render
-from printmedic.diagnostics.checks import CHECKS, DiagnosticContext
+from printmedic.diagnostics.checks import CATEGORIES, CHECKS, DiagnosticContext
 from printmedic.diagnostics.engine import DiagnosticEngine
 from printmedic.services.inventory import build_devices
 
@@ -132,6 +132,16 @@ def test_low_level_is_not_reported_as_empty(sim, sim_net):
     assert not {"PM-INK-001", "PM-INK-002", "PM-IPP-001"} & codes(session)
 
 
+def test_low_black_supply_does_not_explain_missing_color(sim, sim_net):
+    host = sim.hosts["192.0.2.21"]
+    host.ipp.consumables = [Consumable("K", "#000000", 3, "low", source="IPP"),
+                            Consumable("Photo Black", None, 2, "low", source="IPP"),
+                            Consumable("Cyan", "#00FFFF", 80, "ok", source="IPP")]
+    session, _ = run(sim, sim_net, target="queue:SIM HP OfficeJet Pro 9010", symptoms=["missing_color"])
+    f = next(f for f in session.findings if f.code == "PM-SYM-COLOR")
+    assert f.certainty == Certainty.POSSIBLE
+
+
 def test_spooler_disabled_never_auto_repaired(sim, sim_net):
     snap = sim.snapshot()
     snap.spooler = ServiceStatus("Spooler", False, "Stopped", "Disabled")
@@ -139,3 +149,27 @@ def test_spooler_disabled_never_auto_repaired(sim, sim_net):
     f = next(f for f in session.findings if f.code == "PM-SPL-002")
     assert f.actions == []
     assert snap.queue("SIM HP OfficeJet Pro 9010").state == QueueState.PAUSED
+
+
+def test_category_list_matches_registered_checks():
+    assert set(CATEGORIES) == {spec.category for spec in CHECKS}
+
+
+def test_printer_refusing_jobs_is_reported(sim, sim_net):
+    host = sim.hosts["192.0.2.21"]
+    host.ipp.accepting_jobs = False
+    host.ipp.state = "idle"
+    session, _ = run(sim, sim_net, target="queue:SIM HP OfficeJet Pro 9010")
+    f = next(f for f in session.findings if f.code == "PM-IPP-003")
+    assert f.certainty == Certainty.CONFIRMED
+    assert "PM-IPP-003" in CATALOG and render("PM-IPP-003", "pl", f.params)["title"].startswith("Drukarka")
+
+
+def test_self_assigned_address_is_reported(sim, sim_net):
+    snap = sim.snapshot()
+    snap.interfaces.append(NetInterface("Ethernet 2", "169.254.12.7", 16, "ethernet"))
+    snap.interfaces.append(NetInterface("Ethernet 3", "169.254.99.1", 16, "ethernet", up=False))
+    session, _ = DiagnosticEngine(sim, sim_net).run(snapshot=snap, cancel=CancelToken())
+    found = [f for f in session.findings if f.code == "PM-NET-007"]
+    assert [f.target for f in found] == ["Ethernet 2"]
+    assert found[0].certainty == Certainty.LIKELY

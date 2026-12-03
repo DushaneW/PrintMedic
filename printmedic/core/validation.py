@@ -81,8 +81,12 @@ def validate_ipp_url(url: str) -> str:
     if not parts.hostname:
         raise ValidationError("invalid_hostname")
     normalize_host(parts.hostname)
-    if parts.port is not None:
-        validate_port(parts.port)
+    try:
+        port = parts.port
+    except ValueError as exc:  # out of range or not a number
+        raise ValidationError("invalid_port") from exc
+    if port is not None:
+        validate_port(port)
     if _CONTROL.search(url) or " " in url.strip():
         raise ValidationError("invalid_url")
     return url.strip()

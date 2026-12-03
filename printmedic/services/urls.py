@@ -25,12 +25,13 @@ ALLOWED_DOMAINS: frozenset[str] = frozenset({
 def is_allowed_url(url: str) -> bool:
     try:
         parts = urlsplit(url)
+        port = parts.port
     except ValueError:
         return False
     host = (parts.hostname or "").lower()
     return (
         parts.scheme == "https"
         and not parts.username and not parts.password
-        and parts.port in (None, 443)
+        and port in (None, 443)
         and host in ALLOWED_DOMAINS
     )

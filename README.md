@@ -1,38 +1,53 @@
-<div align="center">
+# PrintMedic
 
-# 🖨️ PrintMedic
+[![CI](https://github.com/DushaneW/PrintMedic/actions/workflows/ci.yml/badge.svg)](https://github.com/DushaneW/PrintMedic/actions/workflows/ci.yml)
 
-**Cross-vendor printer discovery, diagnostics, and verified desktop repair.**
+A Windows desktop tool for finding out why a printer does not print, and fixing the parts that
+can be fixed from the PC. It reads the Windows print subsystem, talks to network printers over
+IPP/IPPS, finds them with mDNS/DNS-SD and WS-Discovery, and shows every finding with the evidence
+behind it.
 
-[![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)](#)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6.svg)](#)
-[![Python](https://img.shields.io/badge/python-3.12%2B-3776AB.svg)](#)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](#license)
-[![Offline](https://img.shields.io/badge/telemetry-none-success.svg)](#)
+Repairs are never applied silently. Each one shows a preview of what will change, waits for the
+user to confirm, then re-reads the system state and reports whether the fix actually took.
 
-</div>
+## What it checks
 
-PrintMedic inspects the Windows print subsystem, communicates directly with network and local printers via open standards, and resolves spooler, driver, and queue faults without guesswork.
+- Print Spooler service state and start type
+- queue state: paused, "Use printer offline", error and user-intervention flags
+- stuck and errored print jobs
+- missing ports and drivers, driver/device vendor mismatches, duplicate queues
+- USB printers with no driver or a PnP problem code
+- network reachability of each printer host, limited to the printing ports
+  (631, 443, 9100, 515, 80 and the port configured on the queue)
+- network adapters stuck on a self-assigned 169.254.x.x address
+- printer state, state reasons, job acceptance and supply levels reported over IPP
+- user-reported symptoms (blank pages, streaks, paper jam, ...), which are matched against
+  the evidence and never reported as more certain than the evidence allows
 
-Every diagnostic session runs through a strict, auditable pipeline:
+## What it can fix
 
-```text
-Discover ➔ Identify ➔ Connect ➔ Inspect ➔ Diagnose ➔ Plan ➔ Authorize ➔ Repair ➔ Verify ➔ Report
-```
+From the PC, after confirmation: resume a paused queue, turn off "Use printer offline", set the
+default printer, remove one job or clear a queue, restart the Print Spooler (asks for elevation),
+print a test page, and add a printer as an IPP queue when the existing port no longer works.
 
-## Key Features
+Physical problems (jams, empty cartridges, open covers) and maintenance (head cleaning,
+alignment) get step-by-step instructions instead. None of the supported vendors document an
+interface a third-party app may use for those.
 
-* **Subsystem Inspection:** Reads native Windows print queues, active jobs, ports, drivers, USB bindings, and the Print Spooler service.
-* **Vendor-Neutral Protocols:** Queries devices natively over IPP/IPPS, mDNS/DNS-SD, and WS-Discovery—no bloated vendor software required.
-* **Consent-First Execution:** Previews every planned system change with supporting evidence and waits for explicit user authorization.
-* **Verified Repairs:** Re-reads system state after applying fixes and only reports success when confirmed by post-repair checks.
-* **Offline & Private:** Zero telemetry, no cloud accounts, and no internet access required. Configuration and logs stay in `%LOCALAPPDATA%\PrintMedic` (configurable via `PRINTMEDIC_DATA_DIR`).
+## Limits
 
-> **Platform Support:** Windows 10 and 11 are fully supported in **v0.1.0**. Linux (CUPS) and macOS adapters are on the roadmap. See [docs/FEATURES.md](docs/FEATURES.md) for the complete support matrix.
+- Windows 10 and 11 only. There is no CUPS or macOS adapter.
+- Supply levels are shown only when the printer reports them over IPP. USB printers usually
+  don't.
+- No telemetry and no internet access. The only external pages it opens are a fixed list of
+  vendor support sites, in the browser, when the user asks.
 
-## Quick Start
+Settings, history and the log file live in `%LOCALAPPDATA%\PrintMedic`. Set `PRINTMEDIC_DATA_DIR`
+to use another folder.
 
-Requires **Python 3.12+** on Windows 10/11.
+## Running it
+
+Python 3.12 or newer:
 
 ```powershell
 python -m venv .venv
@@ -40,29 +55,30 @@ python -m venv .venv
 .venv\Scripts\python -m printmedic
 ```
 
-### Command-Line Interface (Read-Only)
+## Command-line interface
 
-For headless diagnostics, scripting, and fleet inspection, use `printmedic-cli`:
+`printmedic-cli` is read-only. It never repairs anything; that needs the consent dialog in the
+desktop app.
 
 ```powershell
-# List queues, drivers, and ports
 printmedic-cli inventory
-
-# Query a network printer directly via IPP / mDNS / WS-Discovery
 printmedic-cli probe 192.168.1.40
-
-# Run targeted diagnostics and export a redacted HTML report
 printmedic-cli diagnose --symptom blank_pages --export report.html
-
-# Run diagnostics with Polish localization
+printmedic-cli diagnose --printer "Office Laser" --category queues --category jobs
 printmedic-cli --lang pl diagnose
 ```
 
-*Note: The CLI is strictly read-only. Active repairs require the interactive GUI consent flow. `diagnose` exits with code `1` when a high-severity fault is confirmed.*
+`inventory` and `diagnose` take `--json` for scripting. `--symptom` and `--category` can be
+repeated; `printmedic-cli diagnose --help` lists the accepted values.
 
-## Development & Testing
+`--export` writes Markdown, HTML or JSON depending on the file extension. Usernames, the
+computer name, IP and MAC addresses, serial numbers and document names are redacted unless you
+pass `--no-redact`.
 
-Run the test suite, linter, and static type checker:
+`diagnose` exits with 1 when it confirms a fault of high severity or worse, 0 otherwise.
+Invalid arguments, an invalid host or an unknown printer name exit with 2.
+
+## Development
 
 ```powershell
 .venv\Scripts\python -m pytest -q
@@ -70,21 +86,17 @@ Run the test suite, linter, and static type checker:
 .venv\Scripts\python -m mypy
 ```
 
-The suite covers unit, integration, security, end-to-end, and offscreen UI tests. `tests/test_windows_adapter.py::test_real_windows_inventory_is_readable` executes a safe, read-only inspection of the host machine (automatically skipped on non-Windows environments).
+Most tests run against a simulated print subsystem. On Windows,
+`tests/test_windows_adapter.py::test_real_windows_inventory_is_readable` also reads the real
+spooler (read-only); it is skipped elsewhere.
 
-## Building Executables
-
-Package PrintMedic into a standalone Windows executable using PyInstaller:
+To build a standalone folder with `PrintMedic.exe`:
 
 ```powershell
 .venv\Scripts\python -m pip install -e ".[package]"
 .venv\Scripts\pyinstaller --noconfirm packaging/printmedic.spec
 ```
 
-
-
 ## License
 
-Released under the **MIT License**. 
-
-Third-party runtime dependencies include Qt for Python / PySide6 (`LGPL-3.0`) and `python-zeroconf` (`LGPL-2.1`).
+MIT. Runtime dependencies: Qt for Python / PySide6 (LGPL-3.0) and python-zeroconf (LGPL-2.1).

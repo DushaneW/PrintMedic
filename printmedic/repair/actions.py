@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
+from urllib.parse import urlsplit
 
 from printmedic.core.models import ConnectionType, QueueState, SystemSnapshot
 from printmedic.core.validation import ValidationError, normalize_host, validate_ipp_url
@@ -363,6 +364,9 @@ class Rediscover(Action):
         return Verification(VerifyStatus.FAILED, obs)
 
 
+_DEFAULT_PORTS = {"ipp": 631, "ipps": 631, "http": 80, "https": 443}
+
+
 class AddIppPrinter(Action):
     action_id = "add_ipp_printer"
     risk = Risk.MEDIUM
@@ -389,13 +393,15 @@ class AddIppPrinter(Action):
                        rollback=("rollback.remove_queue", {"name": self.params.get("name", "")}))
 
     def execute(self, env: Env) -> OpResult:
-        host = self.params.get("host", "")
+        url = validate_ipp_url(self.params.get("url", ""))
+        parts = urlsplit(url)
+        tls = parts.scheme in ("ipps", "https")
+        port = parts.port or _DEFAULT_PORTS[parts.scheme]
         try:
-            env.net.ipp_status(host, int(self.params.get("port", "631")), self.params.get("url", "").startswith(
-                ("ipps", "https")), 5.0)
+            env.net.ipp_status(parts.hostname or "", port, tls, 5.0)
         except (IppError, OSError) as exc:
             return OpResult(False, "failed", f"device did not answer IPP before installation: {exc}")
-        return env.adapter.add_ipp_printer(self.params["name"], self.params["url"])
+        return env.adapter.add_ipp_printer(self.params["name"], url)
 
     def verify(self, env: Env, before: SystemSnapshot) -> Verification:
         snap = env.adapter.snapshot()

@@ -421,6 +421,28 @@ def check_network(ctx: DiagnosticContext) -> list[Finding]:
     return out
 
 
+_LINK_LOCAL = ipaddress.IPv4Network("169.254.0.0/16")
+
+
+@check("self_assigned_address", "network")
+def check_self_assigned_address(ctx: DiagnosticContext) -> list[Finding]:
+    """An interface stuck on 169.254.x.x got no DHCP lease and cannot reach printers on the LAN."""
+    if ctx.target is not None and not any(d.host for d in ctx.devices_in_scope()):
+        return []
+    out = []
+    for i in ctx.snapshot.interfaces:
+        try:
+            addr = ipaddress.IPv4Address(i.address)
+        except ValueError:
+            continue
+        if i.up and addr in _LINK_LOCAL:
+            out.append(Finding("PM-NET-007", Severity.MEDIUM, Certainty.LIKELY, i.name,
+                               [Evidence(f"{i.name} has the self-assigned address {i.address}",
+                                         "network configuration", OS)],
+                               {"interface": i.name, "address": i.address}))
+    return out
+
+
 _REASON_SEVERITY = {
     "media-jam": Severity.HIGH, "media-empty": Severity.HIGH, "media-needed": Severity.HIGH,
     "door-open": Severity.HIGH, "cover-open": Severity.HIGH, "input-tray-missing": Severity.HIGH,
@@ -449,6 +471,11 @@ def check_device_status(ctx: DiagnosticContext) -> list[Finding]:
                                [Evidence(f"printer-state = stopped; reasons = {', '.join(reasons) or 'none'}",
                                          IPP, DEV)],
                                {"queue": label, "reasons": ", ".join(reasons) or "none"}))
+        elif ipp.accepting_jobs is False:
+            out.append(Finding("PM-IPP-003", Severity.HIGH, Certainty.CONFIRMED, label,
+                               [Evidence("printer-is-accepting-jobs = false", IPP, DEV),
+                                Evidence(f"printer-state = {ipp.state}", IPP, DEV)],
+                               {"queue": label}))
         for r in reasons:
             key = _reason_key(r)
             if key.startswith("marker-supply") or key.startswith("toner"):
@@ -538,8 +565,7 @@ def check_symptoms(ctx: DiagnosticContext) -> list[Finding]:
                                label, ev, params,
                                [ActionRef.of("guided_physical", queue=label, condition="blank_pages")]))
         if "missing_color" in ctx.symptoms:
-            colored = [c for c in low
-                       if (c.color or "").upper() not in ("#000000", "") or "black" not in c.name.lower()]
+            colored = [c for c in low if (c.color or "").upper() != "#000000" and "black" not in c.name.lower()]
             ev = [user] + [Evidence(f"{c.name}: {c.state}", c.source, DEV) for c in colored]
             out.append(Finding("PM-SYM-COLOR", Severity.MEDIUM, Certainty.LIKELY if colored else Certainty.POSSIBLE,
                                label, ev, params,

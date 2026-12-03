@@ -42,8 +42,8 @@ def test_queue_and_job_validation():
 
 def test_ipp_url_validation():
     assert validate_ipp_url("ipp://192.168.1.4:631/ipp/print")
-    for bad in ("file:///etc/passwd", "ipp://bad host/", "javascript:alert(1)", "ipp://h:99999/"):
-        with pytest.raises((ValidationError, ValueError)):
+    for bad in ("file:///etc/passwd", "ipp://bad host/", "javascript:alert(1)", "ipp://h:99999/", "ipp://h:x/"):
+        with pytest.raises(ValidationError):
             validate_ipp_url(bad)
 
 
@@ -68,3 +68,14 @@ def test_redaction_removes_sensitive_data():
 
 def test_redaction_can_be_disabled():
     assert Redactor(enabled=False).text("192.168.1.1") == "192.168.1.1"
+
+
+@pytest.mark.parametrize("address", ["2001:db8::1", "fd00::12", "::1", "fe80::1%12",
+                                     "2001:0db8:85a3:0:0:8a2e:370:7334"])
+def test_redaction_covers_compressed_ipv6(address):
+    out = Redactor().text(f"host {address} and ipp://[{address}]:631/ipp")
+    assert address not in out and out.count("<ip6>") == 2
+
+
+def test_redaction_keeps_clock_times():
+    assert Redactor().text("submitted 12:30:45") == "submitted 12:30:45"

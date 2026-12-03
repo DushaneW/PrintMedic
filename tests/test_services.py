@@ -40,6 +40,7 @@ def test_all_vendor_urls_on_allowlist():
 
 @pytest.mark.parametrize("url", ["http://support.hp.com/", "https://support.hp.com.evil.io/",
                                  "https://user:pw@support.hp.com/", "https://support.hp.com:8443/",
+                                 "https://support.hp.com:x/", "https://support.hp.com:99999/",
                                  "file:///C:/x.exe", "https://example.com/"])
 def test_url_allowlist_rejects(url):
     assert not is_allowed_url(url)
@@ -162,6 +163,18 @@ def test_settings_roundtrip_and_validation(tmp_path):
     assert (s.language, s.theme, s.discovery_duration, s.retention_days) == ("pl", "dark", 20.0, 0)
     (tmp_path / "s.json").write_text("{not json", encoding="utf-8")
     assert store.load().language == "en"
+
+
+def test_settings_survive_hand_edited_values(tmp_path):
+    path = tmp_path / "s.json"
+    store = SettingsStore(path)
+    path.write_text('["not", "an", "object"]', encoding="utf-8")
+    assert store.load() == Settings()
+    path.write_text('{"language": "pl", "discovery_duration": "fast", "retention_days": null, '
+                    '"redact_exports": 0, "discovery_wsd": false, "retention_days_typo": 5}', encoding="utf-8")
+    s = store.load()
+    assert (s.language, s.discovery_duration, s.retention_days) == ("pl", 6.0, 90)
+    assert s.redact_exports is True and s.discovery_wsd is False
 
 
 def test_history_and_redacted_export(core, tmp_path):

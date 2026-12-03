@@ -377,6 +377,22 @@ CATALOG: dict[str, dict[str, E]] = {
                    causes=["Wi-Fi jest wyłączone lub rozłączone; kabel Ethernet odłączony."],
                    steps=["Podłącz komputer do sieci, w której jest drukarka."], verify="", limits=""),
     },
+    "PM-NET-007": {
+        "en": dict(title="Network adapter {interface} has no address from the router",
+                   causes=["The router's DHCP server did not answer, so Windows assigned {address} itself.",
+                           "The cable or Wi-Fi link is up but the network behind it is not working."],
+                   steps=["Disconnect and reconnect the network, or restart the router.",
+                          "If the problem stays, check the router's DHCP settings."],
+                   verify="Run diagnostics again; the adapter must have a normal address.",
+                   limits="PrintMedic does not change network adapter settings."),
+        "pl": dict(title="Karta sieciowa {interface} nie dostała adresu od routera",
+                   causes=["Serwer DHCP routera nie odpowiedział, więc Windows sam przydzielił adres {address}.",
+                           "Kabel lub Wi-Fi jest połączone, ale sieć za nim nie działa."],
+                   steps=["Rozłącz i połącz ponownie sieć albo uruchom ponownie router.",
+                          "Jeśli problem nie ustąpi, sprawdź ustawienia DHCP routera."],
+                   verify="Uruchom diagnostykę ponownie; karta musi mieć zwykły adres.",
+                   limits="PrintMedic nie zmienia ustawień kart sieciowych."),
+    },
     "PM-IPP-001": {
         "en": dict(title="Printer reports it has stopped ({reasons})",
                    causes=["The device itself halted printing — see the reasons it reported."],
@@ -386,6 +402,26 @@ CATALOG: dict[str, dict[str, E]] = {
                    causes=["Urządzenie samo wstrzymało drukowanie — zobacz zgłoszone przyczyny."],
                    steps=["Usuń zgłoszone przyczyny przy drukarce; wznowi pracę automatycznie."],
                    verify="Stan urządzenia jest odczytywany ponownie przez IPP.", limits=""),
+    },
+    "PM-IPP-003": {
+        "en": dict(title="Printer {queue} is refusing new jobs",
+                   causes=["Job acceptance was turned off on the printer or its web interface.",
+                           "The printer's own job storage is full."],
+                   steps=["Check the printer's control panel or web interface for a 'pause' or 'reject jobs' "
+                          "setting and turn it off.",
+                          "Restart the printer if the setting is not available."],
+                   verify="Run diagnostics again; the printer must report that it accepts jobs.",
+                   limits="Windows may still accept jobs into its own queue; they wait there until the printer "
+                          "accepts them."),
+        "pl": dict(title="Drukarka {queue} odrzuca nowe zadania",
+                   causes=["Przyjmowanie zadań wyłączono na drukarce lub w jej interfejsie WWW.",
+                           "Pamięć zadań drukarki jest pełna."],
+                   steps=["Sprawdź panel drukarki lub jej interfejs WWW, czy nie ma włączonej opcji wstrzymania "
+                          "lub odrzucania zadań, i ją wyłącz.",
+                          "Jeśli takiej opcji nie ma, uruchom drukarkę ponownie."],
+                   verify="Uruchom diagnostykę ponownie; drukarka musi zgłaszać, że przyjmuje zadania.",
+                   limits="Windows może nadal przyjmować zadania do swojej kolejki; czekają tam, aż drukarka "
+                          "zacznie je przyjmować."),
     },
     "PM-IPP-002": {
         "en": dict(title="Printer reports: {reason}", causes=["Reported directly by the printer over IPP."],

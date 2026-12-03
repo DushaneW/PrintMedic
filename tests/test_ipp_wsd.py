@@ -3,7 +3,7 @@ import struct
 import pytest
 
 from printmedic.network import ipp
-from printmedic.network.wsd import parse_probe_match
+from printmedic.network.wsd import MAX_ENDPOINTS, add_matches, parse_probe_match
 
 
 def _attr(tag: int, name: str, value: bytes) -> bytes:
@@ -87,6 +87,20 @@ def test_unknown_levels_never_invented():
     assert states[3] == (50, "ok")
 
 
+def test_fetch_status_brackets_ipv6_hosts(monkeypatch):
+    seen = []
+
+    def fake_query(host, port, path, tls, timeout):
+        seen.append(host)
+        return ipp.decode_response(build_response())
+
+    monkeypatch.setattr(ipp, "query_printer", fake_query)
+    st = ipp.fetch_status("fe80::1", 631)
+    assert seen == ["fe80::1"]
+    assert st.uri == "ipp://[fe80::1]:631/ipp/print"
+    assert ipp.fetch_status("192.0.2.5", 443, tls=True).uri == "ipps://192.0.2.5:443/ipp/print"
+
+
 PROBE_MATCH = b"""<?xml version="1.0"?>
 <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing"
  xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery"><s:Body><d:ProbeMatches><d:ProbeMatch>
@@ -105,3 +119,21 @@ def test_wsd_rejects_doctype_and_garbage():
     evil = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><x>&a;</x>'
     assert parse_probe_match(evil) == []
     assert parse_probe_match(b"not xml") == []
+
+
+def test_wsd_skips_bad_xaddrs_and_non_printers():
+    found = {}
+    add_matches(found, "192.0.2.9", [
+        ("urn:uuid:p1", ["http://192.0.2.9:99999/", "http://192.0.2.9:3911/print"], "wprt:PrintDeviceType"),
+        ("urn:uuid:scanner", ["http://192.0.2.10:80/"], "wscn:ScanDeviceType"),
+    ])
+    assert list(found) == ["urn:uuid:p1"]
+    ep = found["urn:uuid:p1"]
+    assert ep.uuid == "p1" and [(s.port, s.path) for s in ep.services] == [(3911, "/print")]
+
+
+def test_wsd_endpoint_count_is_capped():
+    found = {}
+    matches = [(f"urn:uuid:{i}", [], "wprt:PrintDeviceType") for i in range(MAX_ENDPOINTS + 10)]
+    add_matches(found, "192.0.2.9", matches)
+    assert len(found) == MAX_ENDPOINTS

@@ -50,6 +50,14 @@ class Settings:
         return self
 
 
+def _same_type(value: Any, default: Any) -> bool:
+    if isinstance(default, bool) or isinstance(value, bool):
+        return isinstance(value, bool) and isinstance(default, bool)
+    if isinstance(default, float):
+        return isinstance(value, int | float)
+    return isinstance(value, type(default))
+
+
 class SettingsStore:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path or data_dir() / "settings.json"
@@ -59,8 +67,12 @@ class SettingsStore:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return Settings().validate()
-        known = {f.name for f in fields(Settings)}
-        return Settings(**{k: v for k, v in raw.items() if k in known}).validate()
+        if not isinstance(raw, dict):
+            return Settings().validate()
+        defaults = Settings()
+        kept = {f.name: raw[f.name] for f in fields(Settings)
+                if f.name in raw and _same_type(raw[f.name], getattr(defaults, f.name))}
+        return Settings(**kept).validate()
 
     def save(self, settings: Settings) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
