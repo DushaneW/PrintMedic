@@ -87,6 +87,20 @@ def test_unknown_levels_never_invented():
     assert states[3] == (50, "ok")
 
 
+def test_fetch_status_brackets_ipv6_hosts(monkeypatch):
+    seen = []
+
+    def fake_query(host, port, path, tls, timeout):
+        seen.append(host)
+        return ipp.decode_response(build_response())
+
+    monkeypatch.setattr(ipp, "query_printer", fake_query)
+    st = ipp.fetch_status("fe80::1", 631)
+    assert seen == ["fe80::1"]
+    assert st.uri == "ipp://[fe80::1]:631/ipp/print"
+    assert ipp.fetch_status("192.0.2.5", 443, tls=True).uri == "ipps://192.0.2.5:443/ipp/print"
+
+
 PROBE_MATCH = b"""<?xml version="1.0"?>
 <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing"
  xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery"><s:Body><d:ProbeMatches><d:ProbeMatch>
