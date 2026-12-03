@@ -244,8 +244,8 @@ class NetworkPage(Page):
                 row = QHBoxLayout()
                 row.addWidget(label(f"{cnd.model or cnd.host} — {cnd.host}"), 1)
                 row.addWidget(button(tr("discover.add_ipp"), lambda c=cnd: self.ctx.run_action(
-                    AddIppPrinter(host=c.host, url=c.ipp_url or "", name=suggest_name(c.model, c.host),
-                                  port=(c.ipp_url or "").split(":")[-1].split("/")[0] or "631")), "primary"))
+                    AddIppPrinter(host=c.host, url=c.ipp_url or "", name=suggest_name(c.model, c.host))),
+                    "primary"))
                 card.add(row)
             self.a_out.addWidget(card)
         if res.verdict in ("discovery", "unreachable", "routing", "protocol", "uncertain", "os_config", "usb_path"):

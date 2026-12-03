@@ -137,12 +137,27 @@ def test_support_url_allowlist(sim, sim_net):
 
 def test_add_ipp_printer_requires_device_answer(sim, sim_net):
     ex, _ = make(sim, sim_net)
-    ok = AddIppPrinter(host="198.51.100.80", url="ipp://198.51.100.80:631/ipp/print", name="Xerox (IPP)", port="631")
+    ok = AddIppPrinter(host="198.51.100.80", url="ipp://198.51.100.80:631/ipp/print", name="Xerox (IPP)")
     rec = ex.run(ok, grant(ok, sim.snapshot()))
     assert rec.status == "verified" and sim.snapshot().queue("Xerox (IPP)")
-    dead = AddIppPrinter(host="192.0.2.50", url="ipp://192.0.2.50:631/ipp/print", name="Dead", port="631")
+    dead = AddIppPrinter(host="192.0.2.50", url="ipp://192.0.2.50:631/ipp/print", name="Dead")
     rec = ex.run(dead, grant(dead, sim.snapshot()))
     assert rec.status == "failed" and sim.snapshot().queue("Dead") is None
+
+
+def test_add_ipp_printer_checks_the_port_from_the_url(sim, sim_net, monkeypatch):
+    calls = []
+    real = sim_net.ipp_status
+
+    def spy(host, port, tls, timeout):
+        calls.append((host, port, tls))
+        return real(host, port, tls, timeout)
+
+    monkeypatch.setattr(sim_net, "ipp_status", spy)
+    ex, _ = make(sim, sim_net)
+    action = AddIppPrinter(host="198.51.100.80", url="ipps://198.51.100.80:443/ipp/print", name="Xerox (IPPS)")
+    ex.run(action, grant(action, sim.snapshot()))
+    assert calls[0] == ("198.51.100.80", 443, True)
 
 
 def test_guided_physical_partial_while_device_still_reports_problem(sim, sim_net):

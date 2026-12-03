@@ -280,7 +280,7 @@ class DiscoverPage(Page):
     def _add(self, host: str, url: str | None, model: str) -> None:
         if not url:
             return
-        action = AddIppPrinter(host=host, url=url, name=suggest_name(model, host), port="631")
+        action = AddIppPrinter(host=host, url=url, name=suggest_name(model, host))
         self.ctx.run_action(action, on_done=lambda _r: self._render_results())
 
     # --- manual -------------------------------------------------------------------------------
@@ -327,8 +327,7 @@ class DiscoverPage(Page):
                 add.add(label(tr("discover.queue_name")))
                 add.add(name)
                 add.add(button(tr("discover.add_ipp"), lambda: self.ctx.run_action(AddIppPrinter(
-                    host=host, url=res.ipp.uri, name=name.text().strip(), port=str(res.ipp.uri.split(":")[-1]
-                                                                                   .split("/")[0]))), "primary"))
+                    host=host, url=res.ipp.uri, name=name.text().strip())), "primary"))
                 self.manual_out.addWidget(add)
             else:
                 self.manual_out.addWidget(button(tr("discover.open_settings"),
