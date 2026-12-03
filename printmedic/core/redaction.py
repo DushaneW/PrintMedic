@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import getpass
+import ipaddress
 import os
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
 _IPV4 = re.compile(r"\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b")
-_IPV6 = re.compile(r"\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}\b|\bfe80::[0-9A-Fa-f:]+\b", re.I)
+# Anything shaped like colon-separated hex groups; _ipv6() keeps only real addresses, so clock
+# times such as 12:30:45 are left alone.
+_IPV6_CANDIDATE = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%[\w.-]+)?(?![\w:])")
 _MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
 _USER_PATH = re.compile(r"(?i)([A-Z]:\\Users\\)([^\\/\s]+)|(/home/|/Users/)([^/\s]+)")
 _UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
@@ -20,6 +23,14 @@ SENSITIVE_KEYS = {
     "document", "document_name", "job_title", "owner", "user", "username",
     "serial", "serial_number", "ssid", "mac", "uuid", "location", "comment",
 }
+
+
+def _ipv6(m: re.Match[str]) -> str:
+    try:
+        ipaddress.IPv6Address(m.group(0).split("%", 1)[0])
+    except ValueError:
+        return m.group(0)
+    return "<ip6>"
 
 
 @dataclass
@@ -46,7 +57,7 @@ class Redactor:
         out = _MAC.sub("<mac>", out)
         out = _UUID.sub("<uuid>", out)
         out = _IPV4.sub("<ip>", out)
-        out = _IPV6.sub("<ip6>", out)
+        out = _IPV6_CANDIDATE.sub(_ipv6, out)
         out = _SERIAL_KV.sub(lambda m: m.group(1) + "<serial>", out)
         for term in self._terms:
             out = re.sub(re.escape(term), "<redacted>", out, flags=re.I)
