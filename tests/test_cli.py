@@ -34,3 +34,20 @@ def test_unknown_symptom_is_rejected(core):
     with pytest.raises(SystemExit) as exc:
         main(["diagnose", "--symptom", "blank_page"], core=core)
     assert exc.value.code == 2
+
+
+def test_inventory_json(core, capsys):
+    assert main(["inventory", "--json"], core=core) == 0
+    devices = {d["name"]: d for d in json.loads(capsys.readouterr().out)}
+    hp = devices["SIM HP OfficeJet Pro 9010"]
+    assert hp["queue"]["state"] == "paused" and hp["connection"]
+
+
+def test_diagnose_json_stays_parseable_with_export(core, tmp_path, capsys):
+    assert main(["diagnose", "--json", "--export", str(tmp_path / "r.md")], core=core) == 1
+    out = capsys.readouterr()
+    data = json.loads(out.out)
+    assert "report written" in out.err
+    q001 = next(f for f in data["findings"] if f["code"] == "PM-Q-001")
+    assert q001["certainty"] == "confirmed" and q001["title"] and q001["evidence"]
+    assert data["summary"]["total"] == len(data["findings"])
