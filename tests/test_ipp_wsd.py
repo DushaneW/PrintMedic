@@ -3,7 +3,7 @@ import struct
 import pytest
 
 from printmedic.network import ipp
-from printmedic.network.wsd import parse_probe_match
+from printmedic.network.wsd import MAX_ENDPOINTS, add_matches, parse_probe_match
 
 
 def _attr(tag: int, name: str, value: bytes) -> bytes:
@@ -119,3 +119,21 @@ def test_wsd_rejects_doctype_and_garbage():
     evil = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><x>&a;</x>'
     assert parse_probe_match(evil) == []
     assert parse_probe_match(b"not xml") == []
+
+
+def test_wsd_skips_bad_xaddrs_and_non_printers():
+    found = {}
+    add_matches(found, "192.0.2.9", [
+        ("urn:uuid:p1", ["http://192.0.2.9:99999/", "http://192.0.2.9:3911/print"], "wprt:PrintDeviceType"),
+        ("urn:uuid:scanner", ["http://192.0.2.10:80/"], "wscn:ScanDeviceType"),
+    ])
+    assert list(found) == ["urn:uuid:p1"]
+    ep = found["urn:uuid:p1"]
+    assert ep.uuid == "p1" and [(s.port, s.path) for s in ep.services] == [(3911, "/print")]
+
+
+def test_wsd_endpoint_count_is_capped():
+    found = {}
+    matches = [(f"urn:uuid:{i}", [], "wprt:PrintDeviceType") for i in range(MAX_ENDPOINTS + 10)]
+    add_matches(found, "192.0.2.9", matches)
+    assert len(found) == MAX_ENDPOINTS

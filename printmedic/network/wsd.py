@@ -18,6 +18,7 @@ from printmedic.core.models import DiscoveredEndpoint, ServiceAdvert
 
 MULTICAST = ("239.255.255.250", 3702)
 MAX_DATAGRAM = 65_507
+MAX_ENDPOINTS = 256
 _NS = {
     "s": "http://www.w3.org/2003/05/soap-envelope",
     "a": "http://schemas.xmlsoap.org/ws/2004/08/addressing",
@@ -75,20 +76,31 @@ def probe(duration: float, cancel: CancelToken, interface_address: str | None = 
                 continue
             except OSError:
                 break
-            for epr, xaddrs, types in parse_probe_match(data):
-                if "print" not in types.lower() and "Print" not in types:
-                    continue
-                key = epr or addr
-                ep = found.setdefault(key, DiscoveredEndpoint(host=addr, uuid=epr.replace("urn:uuid:", "")))
-                ep.sources.add("wsd")
-                for xa in xaddrs:
-                    parts = urlsplit(xa)
-                    if parts.hostname and ":" not in parts.hostname:
-                        ep.host = parts.hostname
-                    ep.services.append(ServiceAdvert(protocol="wsd", port=parts.port or 80,
-                                                     path=parts.path, source="wsd"))
-                if len(found) >= 256:
-                    break
+            add_matches(found, addr, parse_probe_match(data))
     finally:
         sock.close()
     return list(found.values())
+
+
+def add_matches(found: dict[str, DiscoveredEndpoint], sender: str,
+                matches: list[tuple[str, list[str], str]]) -> None:
+    """Merge parsed ProbeMatch entries from `sender` into `found`, keyed by endpoint reference."""
+    for epr, xaddrs, types in matches:
+        if "print" not in types.lower():
+            continue
+        key = epr or sender
+        ep = found.get(key)
+        if ep is None:
+            if len(found) >= MAX_ENDPOINTS:
+                continue
+            ep = found[key] = DiscoveredEndpoint(host=sender, uuid=epr.replace("urn:uuid:", ""))
+        ep.sources.add("wsd")
+        for xa in xaddrs:
+            parts = urlsplit(xa)
+            try:
+                port = parts.port or 80
+            except ValueError:
+                continue
+            if parts.hostname and ":" not in parts.hostname:
+                ep.host = parts.hostname
+            ep.services.append(ServiceAdvert(protocol="wsd", port=port, path=parts.path, source="wsd"))
