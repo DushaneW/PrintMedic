@@ -538,8 +538,7 @@ def check_symptoms(ctx: DiagnosticContext) -> list[Finding]:
                                label, ev, params,
                                [ActionRef.of("guided_physical", queue=label, condition="blank_pages")]))
         if "missing_color" in ctx.symptoms:
-            colored = [c for c in low
-                       if (c.color or "").upper() not in ("#000000", "") or "black" not in c.name.lower()]
+            colored = [c for c in low if (c.color or "").upper() != "#000000" and "black" not in c.name.lower()]
             ev = [user] + [Evidence(f"{c.name}: {c.state}", c.source, DEV) for c in colored]
             out.append(Finding("PM-SYM-COLOR", Severity.MEDIUM, Certainty.LIKELY if colored else Certainty.POSSIBLE,
                                label, ev, params,

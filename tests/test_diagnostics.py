@@ -132,6 +132,16 @@ def test_low_level_is_not_reported_as_empty(sim, sim_net):
     assert not {"PM-INK-001", "PM-INK-002", "PM-IPP-001"} & codes(session)
 
 
+def test_low_black_supply_does_not_explain_missing_color(sim, sim_net):
+    host = sim.hosts["192.0.2.21"]
+    host.ipp.consumables = [Consumable("K", "#000000", 3, "low", source="IPP"),
+                            Consumable("Photo Black", None, 2, "low", source="IPP"),
+                            Consumable("Cyan", "#00FFFF", 80, "ok", source="IPP")]
+    session, _ = run(sim, sim_net, target="queue:SIM HP OfficeJet Pro 9010", symptoms=["missing_color"])
+    f = next(f for f in session.findings if f.code == "PM-SYM-COLOR")
+    assert f.certainty == Certainty.POSSIBLE
+
+
 def test_spooler_disabled_never_auto_repaired(sim, sim_net):
     snap = sim.snapshot()
     snap.spooler = ServiceStatus("Spooler", False, "Stopped", "Disabled")
