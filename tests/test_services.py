@@ -40,6 +40,7 @@ def test_all_vendor_urls_on_allowlist():
 
 @pytest.mark.parametrize("url", ["http://support.hp.com/", "https://support.hp.com.evil.io/",
                                  "https://user:pw@support.hp.com/", "https://support.hp.com:8443/",
+                                 "https://support.hp.com:x/", "https://support.hp.com:99999/",
                                  "file:///C:/x.exe", "https://example.com/"])
 def test_url_allowlist_rejects(url):
     assert not is_allowed_url(url)
