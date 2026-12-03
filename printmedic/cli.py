@@ -13,14 +13,17 @@ from pathlib import Path
 from printmedic import __version__
 from printmedic.app_core import AppCore
 from printmedic.core.cancel import CancelToken
+from printmedic.core.validation import ValidationError
 from printmedic.diagnostics.catalog import render
+from printmedic.diagnostics.checks import SYMPTOMS
 from printmedic.i18n import set_language, tr
 from printmedic.network.probe import interpret
 from printmedic.services import reports
+from printmedic.services.history import session_to_dict
 from printmedic.services.settings import Settings
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, core: AppCore | None = None) -> int:
     p = argparse.ArgumentParser(prog="printmedic-cli", description="PrintMedic read-only CLI")
     p.add_argument("--lang", choices=("en", "pl"), default="en")
     p.add_argument("--version", action="version", version=f"PrintMedic {__version__}")
@@ -29,13 +32,13 @@ def main(argv: list[str] | None = None) -> int:
     pr = sub.add_parser("probe", help="check printing ports and IPP on a host")
     pr.add_argument("host")
     dg = sub.add_parser("diagnose", help="run all diagnostic checks")
-    dg.add_argument("--symptom", action="append", default=[])
+    dg.add_argument("--symptom", action="append", default=[], choices=SYMPTOMS)
     dg.add_argument("--export", type=Path, help="write a redacted report (.md/.html/.json)")
     dg.add_argument("--no-redact", action="store_true")
     args = p.parse_args(argv)
     set_language(args.lang)
 
-    core = AppCore(settings=Settings(language=args.lang))
+    core = core or AppCore(settings=Settings(language=args.lang))
     if args.cmd == "inventory":
         devices = core.refresh()
         for d in devices:
@@ -44,7 +47,11 @@ def main(argv: list[str] | None = None) -> int:
                   f"{d.host or ''}")
         return 0
     if args.cmd == "probe":
-        res = core.probe(args.host)
+        try:
+            res = core.probe(args.host)
+        except ValidationError as exc:
+            print(f"printmedic-cli: invalid host {args.host!r} ({exc})", file=sys.stderr)
+            return 2
         print(json.dumps({"host": res.host, "addresses": res.addresses, "dns_error": res.dns_error,
                           "ports": {str(k): v.value for k, v in res.ports.items()},
                           "verdict": interpret(res),
@@ -61,7 +68,6 @@ def main(argv: list[str] | None = None) -> int:
     if not session.findings:
         print(tr("diag.no_findings"))
     if args.export:
-        from printmedic.services.history import session_to_dict
         rep = reports.build_report([session_to_dict(session)], [], lang=args.lang, tr=tr, redact=not args.no_redact)
         reports.export(rep, args.export, tr)
         print(f"report written to {args.export}")
