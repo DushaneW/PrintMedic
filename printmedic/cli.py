@@ -17,7 +17,7 @@ from printmedic.core.cancel import CancelToken
 from printmedic.core.models import Device
 from printmedic.core.validation import ValidationError
 from printmedic.diagnostics.catalog import render
-from printmedic.diagnostics.checks import SYMPTOMS
+from printmedic.diagnostics.checks import CATEGORIES, SYMPTOMS
 from printmedic.i18n import set_language, tr
 from printmedic.network.probe import interpret
 from printmedic.services import reports
@@ -47,6 +47,8 @@ def main(argv: list[str] | None = None, core: AppCore | None = None) -> int:
     pr.add_argument("host")
     dg = sub.add_parser("diagnose", help="run all diagnostic checks")
     dg.add_argument("--symptom", action="append", default=[], choices=SYMPTOMS)
+    dg.add_argument("--category", action="append", choices=CATEGORIES,
+                    help="run only checks in this category (repeatable)")
     dg.add_argument("--export", type=Path, help="write a redacted report (.md/.html/.json)")
     dg.add_argument("--no-redact", action="store_true")
     dg.add_argument("--json", action="store_true", help="print findings as JSON")
@@ -77,7 +79,7 @@ def main(argv: list[str] | None = None, core: AppCore | None = None) -> int:
                                                            "reasons": res.ipp.state_reasons,
                                                            "model": res.ipp.make_and_model}}, indent=2))
         return 0
-    session = core.diagnose(target=None, categories=None, symptoms=args.symptom, cancel=CancelToken())
+    session = core.diagnose(target=None, categories=args.category, symptoms=args.symptom, cancel=CancelToken())
     if args.json:
         findings = [{**f.to_dict(), "title": render(f.code, args.lang, f.params)["title"]} for f in session.findings]
         print(json.dumps({"session_id": session.session_id, "summary": session.summary, "findings": findings,

@@ -51,3 +51,9 @@ def test_diagnose_json_stays_parseable_with_export(core, tmp_path, capsys):
     q001 = next(f for f in data["findings"] if f["code"] == "PM-Q-001")
     assert q001["certainty"] == "confirmed" and q001["title"] and q001["evidence"]
     assert data["summary"]["total"] == len(data["findings"])
+
+
+def test_diagnose_category_limits_checks(core, capsys):
+    assert main(["diagnose", "--json", "--category", "service", "--category", "defaults"], core=core) == 0
+    codes = {f["code"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert codes == {"PM-DEF-001"}

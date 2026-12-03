@@ -3,7 +3,7 @@ import copy
 from printmedic.core.cancel import CancelToken
 from printmedic.core.models import Certainty, Consumable, QueueState, ServiceStatus
 from printmedic.diagnostics.catalog import CATALOG, render
-from printmedic.diagnostics.checks import CHECKS, DiagnosticContext
+from printmedic.diagnostics.checks import CATEGORIES, CHECKS, DiagnosticContext
 from printmedic.diagnostics.engine import DiagnosticEngine
 from printmedic.services.inventory import build_devices
 
@@ -149,3 +149,7 @@ def test_spooler_disabled_never_auto_repaired(sim, sim_net):
     f = next(f for f in session.findings if f.code == "PM-SPL-002")
     assert f.actions == []
     assert snap.queue("SIM HP OfficeJet Pro 9010").state == QueueState.PAUSED
+
+
+def test_category_list_matches_registered_checks():
+    assert set(CATEGORIES) == {spec.category for spec in CHECKS}
