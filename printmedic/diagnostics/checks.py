@@ -449,6 +449,11 @@ def check_device_status(ctx: DiagnosticContext) -> list[Finding]:
                                [Evidence(f"printer-state = stopped; reasons = {', '.join(reasons) or 'none'}",
                                          IPP, DEV)],
                                {"queue": label, "reasons": ", ".join(reasons) or "none"}))
+        elif ipp.accepting_jobs is False:
+            out.append(Finding("PM-IPP-003", Severity.HIGH, Certainty.CONFIRMED, label,
+                               [Evidence("printer-is-accepting-jobs = false", IPP, DEV),
+                                Evidence(f"printer-state = {ipp.state}", IPP, DEV)],
+                               {"queue": label}))
         for r in reasons:
             key = _reason_key(r)
             if key.startswith("marker-supply") or key.startswith("toner"):

@@ -153,3 +153,13 @@ def test_spooler_disabled_never_auto_repaired(sim, sim_net):
 
 def test_category_list_matches_registered_checks():
     assert set(CATEGORIES) == {spec.category for spec in CHECKS}
+
+
+def test_printer_refusing_jobs_is_reported(sim, sim_net):
+    host = sim.hosts["192.0.2.21"]
+    host.ipp.accepting_jobs = False
+    host.ipp.state = "idle"
+    session, _ = run(sim, sim_net, target="queue:SIM HP OfficeJet Pro 9010")
+    f = next(f for f in session.findings if f.code == "PM-IPP-003")
+    assert f.certainty == Certainty.CONFIRMED
+    assert "PM-IPP-003" in CATALOG and render("PM-IPP-003", "pl", f.params)["title"].startswith("Drukarka")

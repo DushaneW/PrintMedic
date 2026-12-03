@@ -387,6 +387,26 @@ CATALOG: dict[str, dict[str, E]] = {
                    steps=["Usuń zgłoszone przyczyny przy drukarce; wznowi pracę automatycznie."],
                    verify="Stan urządzenia jest odczytywany ponownie przez IPP.", limits=""),
     },
+    "PM-IPP-003": {
+        "en": dict(title="Printer {queue} is refusing new jobs",
+                   causes=["Job acceptance was turned off on the printer or its web interface.",
+                           "The printer's own job storage is full."],
+                   steps=["Check the printer's control panel or web interface for a 'pause' or 'reject jobs' "
+                          "setting and turn it off.",
+                          "Restart the printer if the setting is not available."],
+                   verify="Run diagnostics again; the printer must report that it accepts jobs.",
+                   limits="Windows may still accept jobs into its own queue; they wait there until the printer "
+                          "accepts them."),
+        "pl": dict(title="Drukarka {queue} odrzuca nowe zadania",
+                   causes=["Przyjmowanie zadań wyłączono na drukarce lub w jej interfejsie WWW.",
+                           "Pamięć zadań drukarki jest pełna."],
+                   steps=["Sprawdź panel drukarki lub jej interfejs WWW, czy nie ma włączonej opcji wstrzymania "
+                          "lub odrzucania zadań, i ją wyłącz.",
+                          "Jeśli takiej opcji nie ma, uruchom drukarkę ponownie."],
+                   verify="Uruchom diagnostykę ponownie; drukarka musi zgłaszać, że przyjmuje zadania.",
+                   limits="Windows może nadal przyjmować zadania do swojej kolejki; czekają tam, aż drukarka "
+                          "zacznie je przyjmować."),
+    },
     "PM-IPP-002": {
         "en": dict(title="Printer reports: {reason}", causes=["Reported directly by the printer over IPP."],
                    steps=["Follow the guided check."], verify="Device state is re-read via IPP.", limits=""),
