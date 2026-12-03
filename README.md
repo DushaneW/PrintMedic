@@ -19,7 +19,8 @@ user to confirm, then re-reads the system state and reports whether the fix actu
 - USB printers with no driver or a PnP problem code
 - network reachability of each printer host, limited to the printing ports
   (631, 443, 9100, 515, 80 and the port configured on the queue)
-- printer state, state reasons and supply levels reported over IPP
+- network adapters stuck on a self-assigned 169.254.x.x address
+- printer state, state reasons, job acceptance and supply levels reported over IPP
 - user-reported symptoms (blank pages, streaks, paper jam, ...), which are matched against
   the evidence and never reported as more certain than the evidence allows
 
@@ -63,14 +64,19 @@ desktop app.
 printmedic-cli inventory
 printmedic-cli probe 192.168.1.40
 printmedic-cli diagnose --symptom blank_pages --export report.html
+printmedic-cli diagnose --printer "Office Laser" --category queues --category jobs
 printmedic-cli --lang pl diagnose
 ```
+
+`inventory` and `diagnose` take `--json` for scripting. `--symptom` and `--category` can be
+repeated; `printmedic-cli diagnose --help` lists the accepted values.
 
 `--export` writes Markdown, HTML or JSON depending on the file extension. Usernames, the
 computer name, IP and MAC addresses, serial numbers and document names are redacted unless you
 pass `--no-redact`.
 
 `diagnose` exits with 1 when it confirms a fault of high severity or worse, 0 otherwise.
+Invalid arguments, an invalid host or an unknown printer name exit with 2.
 
 ## Development
 
