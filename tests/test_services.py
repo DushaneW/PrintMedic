@@ -165,6 +165,18 @@ def test_settings_roundtrip_and_validation(tmp_path):
     assert store.load().language == "en"
 
 
+def test_settings_survive_hand_edited_values(tmp_path):
+    path = tmp_path / "s.json"
+    store = SettingsStore(path)
+    path.write_text('["not", "an", "object"]', encoding="utf-8")
+    assert store.load() == Settings()
+    path.write_text('{"language": "pl", "discovery_duration": "fast", "retention_days": null, '
+                    '"redact_exports": 0, "discovery_wsd": false, "retention_days_typo": 5}', encoding="utf-8")
+    s = store.load()
+    assert (s.language, s.discovery_duration, s.retention_days) == ("pl", 6.0, 90)
+    assert s.redact_exports is True and s.discovery_wsd is False
+
+
 def test_history_and_redacted_export(core, tmp_path):
     session = core.diagnose(target=None, categories=None, symptoms=[], cancel=CancelToken())
     item = next(i for i in core.plan if i.action.action_id == "resume_queue")
