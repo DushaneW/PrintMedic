@@ -49,6 +49,7 @@ def main(argv: list[str] | None = None, core: AppCore | None = None) -> int:
     dg.add_argument("--symptom", action="append", default=[], choices=SYMPTOMS)
     dg.add_argument("--category", action="append", choices=CATEGORIES,
                     help="run only checks in this category (repeatable)")
+    dg.add_argument("--printer", metavar="QUEUE", help="diagnose only this installed printer queue")
     dg.add_argument("--export", type=Path, help="write a redacted report (.md/.html/.json)")
     dg.add_argument("--no-redact", action="store_true")
     dg.add_argument("--json", action="store_true", help="print findings as JSON")
@@ -79,7 +80,13 @@ def main(argv: list[str] | None = None, core: AppCore | None = None) -> int:
                                                            "reasons": res.ipp.state_reasons,
                                                            "model": res.ipp.make_and_model}}, indent=2))
         return 0
-    session = core.diagnose(target=None, categories=args.category, symptoms=args.symptom, cancel=CancelToken())
+    target = None
+    if args.printer:
+        target = "queue:" + args.printer
+        if core.device(target) is None and not any(d.device_id == target for d in core.refresh()):
+            print(f"printmedic-cli: no printer queue named {args.printer!r}", file=sys.stderr)
+            return 2
+    session = core.diagnose(target=target, categories=args.category, symptoms=args.symptom, cancel=CancelToken())
     if args.json:
         findings = [{**f.to_dict(), "title": render(f.code, args.lang, f.params)["title"]} for f in session.findings]
         print(json.dumps({"session_id": session.session_id, "summary": session.summary, "findings": findings,

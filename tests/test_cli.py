@@ -57,3 +57,15 @@ def test_diagnose_category_limits_checks(core, capsys):
     assert main(["diagnose", "--json", "--category", "service", "--category", "defaults"], core=core) == 0
     codes = {f["code"] for f in json.loads(capsys.readouterr().out)["findings"]}
     assert codes == {"PM-DEF-001"}
+
+
+def test_diagnose_single_printer(core, capsys):
+    assert main(["diagnose", "--json", "--printer", "SIM Canon PIXMA TS5350", "--symptom", "faded"],
+                core=core) == 0
+    targets = {f["target"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert targets == {"SIM Canon PIXMA TS5350"}
+
+
+def test_diagnose_unknown_printer(core, capsys):
+    assert main(["diagnose", "--printer", "No Such Printer"], core=core) == 2
+    assert "no printer queue" in capsys.readouterr().err
