@@ -103,6 +103,15 @@ def classify_connection(queue_name: str, port: str, driver: str,
     return ConnectionType.UNKNOWN
 
 
+def _url_host(url: str) -> tuple[str | None, int | None]:
+    parts = urlsplit(url)
+    try:
+        port = parts.port
+    except ValueError:  # the host is still useful when the port is garbage
+        port = None
+    return parts.hostname, port
+
+
 def derive_host(conn: ConnectionType, port: str, location: str,
                 ports: dict[str, PortInfo]) -> tuple[str | None, int | None]:
     if conn == ConnectionType.TCPIP:
@@ -110,13 +119,13 @@ def derive_host(conn: ConnectionType, port: str, location: str,
         if info and info.host:
             return info.host, info.port_number
     if conn == ConnectionType.IPP:
-        parts = urlsplit(port)
-        if parts.hostname:
-            return parts.hostname, parts.port
+        host, hport = _url_host(port)
+        if host:
+            return host, hport
     if conn == ConnectionType.WSD and location.lower().startswith(("http://", "https://")):
-        parts = urlsplit(location)
-        if parts.hostname:
-            return parts.hostname, parts.port
+        host, hport = _url_host(location)
+        if host:
+            return host, hport
     return None, None
 
 
