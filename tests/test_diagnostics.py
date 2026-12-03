@@ -1,7 +1,7 @@
 import copy
 
 from printmedic.core.cancel import CancelToken
-from printmedic.core.models import Certainty, Consumable, QueueState, ServiceStatus
+from printmedic.core.models import Certainty, Consumable, NetInterface, QueueState, ServiceStatus
 from printmedic.diagnostics.catalog import CATALOG, render
 from printmedic.diagnostics.checks import CATEGORIES, CHECKS, DiagnosticContext
 from printmedic.diagnostics.engine import DiagnosticEngine
@@ -163,3 +163,13 @@ def test_printer_refusing_jobs_is_reported(sim, sim_net):
     f = next(f for f in session.findings if f.code == "PM-IPP-003")
     assert f.certainty == Certainty.CONFIRMED
     assert "PM-IPP-003" in CATALOG and render("PM-IPP-003", "pl", f.params)["title"].startswith("Drukarka")
+
+
+def test_self_assigned_address_is_reported(sim, sim_net):
+    snap = sim.snapshot()
+    snap.interfaces.append(NetInterface("Ethernet 2", "169.254.12.7", 16, "ethernet"))
+    snap.interfaces.append(NetInterface("Ethernet 3", "169.254.99.1", 16, "ethernet", up=False))
+    session, _ = DiagnosticEngine(sim, sim_net).run(snapshot=snap, cancel=CancelToken())
+    found = [f for f in session.findings if f.code == "PM-NET-007"]
+    assert [f.target for f in found] == ["Ethernet 2"]
+    assert found[0].certainty == Certainty.LIKELY

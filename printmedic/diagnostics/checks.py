@@ -421,6 +421,28 @@ def check_network(ctx: DiagnosticContext) -> list[Finding]:
     return out
 
 
+_LINK_LOCAL = ipaddress.IPv4Network("169.254.0.0/16")
+
+
+@check("self_assigned_address", "network")
+def check_self_assigned_address(ctx: DiagnosticContext) -> list[Finding]:
+    """An interface stuck on 169.254.x.x got no DHCP lease and cannot reach printers on the LAN."""
+    if ctx.target is not None and not any(d.host for d in ctx.devices_in_scope()):
+        return []
+    out = []
+    for i in ctx.snapshot.interfaces:
+        try:
+            addr = ipaddress.IPv4Address(i.address)
+        except ValueError:
+            continue
+        if i.up and addr in _LINK_LOCAL:
+            out.append(Finding("PM-NET-007", Severity.MEDIUM, Certainty.LIKELY, i.name,
+                               [Evidence(f"{i.name} has the self-assigned address {i.address}",
+                                         "network configuration", OS)],
+                               {"interface": i.name, "address": i.address}))
+    return out
+
+
 _REASON_SEVERITY = {
     "media-jam": Severity.HIGH, "media-empty": Severity.HIGH, "media-needed": Severity.HIGH,
     "door-open": Severity.HIGH, "cover-open": Severity.HIGH, "input-tray-missing": Severity.HIGH,
